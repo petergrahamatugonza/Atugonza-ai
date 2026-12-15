@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#071426">
+  <title>Atugonza AI</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: #071426;
+      color: white;
+    }
+    header {
+      padding: 22px 16px;
+      background: #0c2340;
+      border-bottom: 2px solid #168cff;
+    }
+    header h1 { margin: 0; color: #42a5ff; }
+    header p { margin: 7px 0 0; color: #c5d9ef; }
+    main { max-width: 650px; margin: auto; padding: 16px; }
+    .panel {
+      background: #102744;
+      border: 1px solid #21466c;
+      border-radius: 14px;
+      padding: 16px;
+      margin-bottom: 15px;
+    }
+    h2 { color: #64b5ff; font-size: 19px; }
+    button, input, textarea {
+      width: 100%;
+      padding: 13px;
+      margin-top: 9px;
+      border-radius: 9px;
+      font-size: 16px;
+    }
+    button {
+      border: 0;
+      background: #168cff;
+      color: white;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    input, textarea {
+      background: #071426;
+      color: white;
+      border: 1px solid #426487;
+    }
+    textarea { min-height: 90px; }
+    #reply {
+      white-space: pre-wrap;
+      line-height: 1.5;
+      color: #d8eaff;
+    }
+    .small { color: #a9c2dc; font-size: 13px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Atugonza AI</h1>
+    <p>Your smart assistant for learning and discovery.</p>
+  </header>
+
+  <main>
+    <section class="panel">
+      <h2>AI Chat</h2>
+      <textarea id="question" placeholder="Ask Atugonza AI anything..."></textarea>
+      <button onclick="askAI()">Ask Atugonza AI</button>
+      <p id="reply">Your answer will appear here.</p>
+      <p class="small" id="status">Ready.</p>
+    </section>
+
+    <section class="panel">
+      <h2>Study Assistant</h2>
+      <textarea id="study" placeholder="Enter a school question..."></textarea>
+      <button onclick="studyHelp()">Help me study</button>
+      <p id="studyReply"></p>
+    </section>
+
+    <section class="panel">
+      <h2>Translator</h2>
+      <textarea id="translateText" placeholder="Enter text to translate..."></textarea>
+      <input id="language" placeholder="Translate into which language?">
+      <button onclick="translateText()">Translate</button>
+      <p id="translation"></p>
+    </section>
+
+    <section class="panel">
+      <h2>Document Reader</h2>
+      <input type="file" id="document" accept=".txt,.md,.csv">
+      <button onclick="readDocument()">Read document</button>
+      <p id="documentText"></p>
+    </section>
+
+    <section class="panel">
+      <h2>Smart Camera</h2>
+      <input type="file" id="camera" accept="image/*" capture="environment">
+      <p class="small">Choose a photo to prepare it for AI image recognition.</p>
+      <img id="preview" alt="Photo preview" style="display:none;width:100%;border-radius:10px;">
+    </section>
+  </main>
+
+  <script>
+    const BACKEND_URL = "";
+
+    async function askAI() {
+      sendRequest("chat", document.getElementById("question").value, "reply");
+    }
+
+    async function studyHelp() {
+      sendRequest("study", document.getElementById("study").value, "studyReply");
+    }
+
+    async function translateText() {
+      const text = document.getElementById("translateText").value;
+      const language = document.getElementById("language").value;
+      sendRequest("translate", text + "\nTranslate into: " + language, "translation");
+    }
+
+    async function sendRequest(mode, message, outputId) {
+      const output = document.getElementById(outputId);
+      const status = document.getElementById("status");
+      if (!message.trim()) {
+        output.textContent = "Please enter some text first.";
+        return;
+      }
+      if (!BACKEND_URL) {
+        output.textContent = "The AI connection will be added in a later step.";
+        return;
+      }
+      output.textContent = "Thinking...";
+      if (status) status.textContent = "Connecting...";
+      try {
+        const response = await fetch(BACKEND_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ mode, message })
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "Request failed.");
+        output.textContent = data.reply || "No answer received.";
+      } catch (error) {
+        output.textContent = "Connection problem: " + error.message;
+      }
+      if (status) status.textContent = "Ready.";
+    }
+
+    function readDocument() {
+      const file = document.getElementById("document").files[0];
+      const output = document.getElementById("documentText");
+      if (!file) {
+        output.textContent = "Please choose a document first.";
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => {
+        output.textContent = reader.result;
+      };
+      reader.readAsText(file);
+    }
+
+    document.getElementById("camera").addEventListener("change", event => {
+      const file = event.target.files[0];
+      if (!file) return;
+      const preview = document.getElementById("preview");
+      preview.src = URL.createObjectURL(file);
+      preview.style.display = "block";
+    });
+  </script>
+</body>
+</html>
