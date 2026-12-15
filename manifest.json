@@ -1,0 +1,12 @@
+{
+  "name": "Atugonza AI",
+  "short_name": "Atugonza AI",
+  "description": "Your smart AI assistant for learning and discovery.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#071426",
+  "theme_color": "#0c2340",
+  "orientation": "portrait",
+  "icons": []
+}
