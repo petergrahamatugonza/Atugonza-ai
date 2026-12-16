@@ -1,47 +1,31 @@
 
-export default async (request) => {
-  if (request.method !== "POST") {
-    return new Response(
-      JSON.stringify({ error: "Method not allowed" }),
-      { status: 405 }
-    );
+exports.handler = async (event) => {
+  if (event.httpMethod !== "POST") {
+    return {
+      statusCode: 405,
+      body: JSON.stringify({ error: "Method not allowed" })
+    };
   }
 
   try {
-    const { message } = await request.json();
-    const apiKey = Netlify.env.get("GEMINI_API_KEY");
+    const { message } = JSON.parse(event.body || "{}");
+    const apiKey = process.env.GEMINI_API_KEY;
 
     if (!apiKey) {
-      return new Response(
-        JSON.stringify({ error: "Gemini API key is missing" }),
-        { status: 500 }
-      );
-    }
-
-    if (!message || typeof message !== "string") {
-      return new Response(
-        JSON.stringify({ error: "Message is required" }),
-        { status: 400 }
-      );
+      throw new Error("GEMINI_API_KEY is missing");
     }
 
     const response = await fetch(
-      "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.6-flash:generateContent",
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`,
       {
         method: "POST",
         headers: {
-          "Content-Type": "application/json",
-          "x-goog-api-key": apiKey
+          "Content-Type": "application/json"
         },
         body: JSON.stringify({
-          contents: [
-            {
-              parts: [{ text: message }]
-            }
-          ],
-          generationConfig: {
-            maxOutputTokens: 512
-          }
+          contents: [{
+            parts: [{ text: message }]
+          }]
         })
       }
     );
@@ -49,41 +33,23 @@ export default async (request) => {
     const data = await response.json();
 
     if (!response.ok) {
-      return new Response(
-        JSON.stringify({
-          error: "Gemini service error",
-          details: data.error?.message || "Unknown error",
-          status: response.status
-        }),
-        {
-          status: response.status,
-          headers: { "Content-Type": "application/json" }
-        }
-      );
+      return {
+        statusCode: response.status,
+        body: JSON.stringify({ error: data.error?.message || "Gemini error" })
+      };
     }
 
-    const reply =
-      data.candidates?.[0]?.content?.parts
-        ?.map(part => part.text || "")
-        .join("") || "No answer received.";
-
-    return new Response(
-      JSON.stringify({ reply }),
-      {
-        status: 200,
-        headers: { "Content-Type": "application/json" }
-      }
-    );
-
-    } catch (error) {
-    return new Response(
-      JSON.stringify({
-        error: "AI connection failed",
-        details: error?.message || "Unknown server error"
-      }),
-      {
-        status: 500,
-        headers: { "Content-Type": "application/json" }
-      }
-    );
+    return {
+      statusCode: 200,
+      body: JSON.stringify({
+        reply: data.candidates?.[0]?.content?.parts?.[0]?.text || "No response"
+      })
+    };
+  } catch (error) {
+    return {
+      statusCode: 500,
+      body: JSON.stringify({ error: error.message })
+    };
   }
+};
+
