@@ -9,6 +9,14 @@ export default async (request) => {
 
   try {
     const { message } = await request.json();
+    const apiKey = Netlify.env.get("GEMINI_API_KEY");
+
+    if (!apiKey) {
+      return new Response(
+        JSON.stringify({ error: "Gemini API key is missing" }),
+        { status: 500 }
+      );
+    }
 
     if (!message || typeof message !== "string") {
       return new Response(
@@ -18,16 +26,22 @@ export default async (request) => {
     }
 
     const response = await fetch(
-      "https://api.openai.com/v1/responses",
+      "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.6-flash:generateContent",
       {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "Authorization": `Bearer ${Netlify.env.get("OPENAI_API_KEY")}`
+          "x-goog-api-key": apiKey
         },
         body: JSON.stringify({
-          model: "gpt-4.1-mini",
-          input: message
+          contents: [
+            {
+              parts: [{ text: message }]
+            }
+          ],
+          generationConfig: {
+            maxOutputTokens: 512
+          }
         })
       }
     );
@@ -35,21 +49,26 @@ export default async (request) => {
     const data = await response.json();
 
     if (!response.ok) {
-  return new Response(
-    JSON.stringify({
-      error: "AI service error",
-      details: data.error?.message || "Unknown API error",
-      status: response.status
-    }),
-    {
-      status: response.status,
-      headers: { "Content-Type": "application/json" }
+      return new Response(
+        JSON.stringify({
+          error: "Gemini service error",
+          details: data.error?.message || "Unknown error",
+          status: response.status
+        }),
+        {
+          status: response.status,
+          headers: { "Content-Type": "application/json" }
+        }
+      );
     }
-  );
-}
+
+    const reply =
+      data.candidates?.[0]?.content?.parts
+        ?.map(part => part.text || "")
+        .join("") || "No answer received.";
 
     return new Response(
-      JSON.stringify({ reply: data.output_text }),
+      JSON.stringify({ reply }),
       {
         status: 200,
         headers: { "Content-Type": "application/json" }
@@ -63,3 +82,4 @@ export default async (request) => {
     );
   }
 };
+
