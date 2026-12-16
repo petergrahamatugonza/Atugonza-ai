@@ -103,7 +103,7 @@
   </main>
 
   <script>
-    const BACKEND_URL = "";
+    const BACKEND_URL = "/.netlify/functions/chat";
 
     async function askAI() {
       sendRequest("chat", document.getElementById("question").value, "reply");
