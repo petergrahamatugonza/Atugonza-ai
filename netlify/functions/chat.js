@@ -28,7 +28,7 @@ export default async (req, context) => {
       );
     }
 
-    const apiKey = Netlify.env.get("GEMINI_API_KEY");
+    const apiKey = context.env.GEMINI_API_KEY;
 
     if (!apiKey) {
       return new Response(
