@@ -8,11 +8,42 @@ export const handler = async (event) => {
   }
 
   try {
-    const { message } = JSON.parse(event.body || "{}");
+    const {
+      message,
+      image,
+      mimeType,
+      mode
+    } = JSON.parse(event.body || "{}");
+
     const apiKey = process.env.GEMINI_API_KEY;
 
     if (!apiKey) {
-      throw new Error("GEMINI_API_KEY is missing");
+      return {
+        statusCode: 500,
+        body: JSON.stringify({ error: "GEMINI_API_KEY is missing" })
+      };
+    }
+
+    if (!message && !image) {
+      return {
+        statusCode: 400,
+        body: JSON.stringify({ error: "Please enter a message or upload an image." })
+      };
+    }
+
+    const parts = [];
+
+    if (message) {
+      parts.push({ text: message });
+    }
+
+    if (image) {
+      parts.push({
+        inline_data: {
+          mime_type: mimeType || "image/jpeg",
+          data: image
+        }
+      });
     }
 
     const response = await fetch(
@@ -24,7 +55,8 @@ export const handler = async (event) => {
         },
         body: JSON.stringify({
           contents: [{
-            parts: [{ text: message }]
+            role: "user",
+            parts
           }]
         })
       }
@@ -35,16 +67,22 @@ export const handler = async (event) => {
     if (!response.ok) {
       return {
         statusCode: response.status,
-        body: JSON.stringify({ error: data.error?.message || "Gemini error" })
+        body: JSON.stringify({
+          error: data.error?.message || "Gemini request failed"
+        })
       };
     }
 
+    const reply =
+      data.candidates?.[0]?.content?.parts
+        ?.map(part => part.text || "")
+        .join("") || "No response received.";
+
     return {
       statusCode: 200,
-      body: JSON.stringify({
-        reply: data.candidates?.[0]?.content?.parts?.[0]?.text || "No response"
-      })
+      body: JSON.stringify({ reply })
     };
+
   } catch (error) {
     return {
       statusCode: 500,
@@ -52,4 +90,3 @@ export const handler = async (event) => {
     };
   }
 };
-
