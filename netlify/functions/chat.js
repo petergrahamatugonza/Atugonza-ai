@@ -1,122 +1,108 @@
 
-export const handler = async (event) => {
-  const headers = {
-    "Content-Type": "application/json",
+export default async (req, context) => {
+  const corsHeaders = {
     "Access-Control-Allow-Origin": "*",
     "Access-Control-Allow-Headers": "Content-Type",
     "Access-Control-Allow-Methods": "POST, OPTIONS"
   };
 
-  if (event.httpMethod === "OPTIONS") {
-    return {
-      statusCode: 200,
-      headers,
-      body: ""
-    };
-  }
-
-  if (event.httpMethod !== "POST") {
-    return {
-      statusCode: 405,
-      headers,
-      body: JSON.stringify({
-        error: "Method not allowed"
-      })
-    };
+  if (req.method === "OPTIONS") {
+    return new Response(null, { headers: corsHeaders });
   }
 
   try {
-    const apiKey = process.env.GEMINI_API_KEY;
+    const { message, prompt } = await req.json();
+
+    const userMessage = message || prompt;
+
+    if (!userMessage) {
+      return new Response(
+        JSON.stringify({ error: "Please enter a message." }),
+        {
+          status: 400,
+          headers: {
+            ...corsHeaders,
+            "Content-Type": "application/json"
+          }
+        }
+      );
+    }
+
+    const apiKey = Netlify.env.get("GEMINI_API_KEY");
 
     if (!apiKey) {
-      throw new Error("GEMINI_API_KEY is missing in Netlify settings.");
+      return new Response(
+        JSON.stringify({ error: "API key is missing." }),
+        {
+          status: 500,
+          headers: {
+            ...corsHeaders,
+            "Content-Type": "application/json"
+          }
+        }
+      );
     }
 
-    const body = JSON.parse(event.body || "{}");
-
-    const message =
-      body.message ||
-      body.prompt ||
-      body.text ||
-      "";
-
-    if (!message && !Array.isArray(body.messages)) {
-      return {
-        statusCode: 400,
-        headers,
-        body: JSON.stringify({
-          error: "Please enter a message."
-        })
-      };
-    }
-
-    const contents = Array.isArray(body.messages)
-      ? body.messages.map((item) => ({
-          role: item.role === "assistant" ? "model" : "user",
-          parts: [{ text: String(item.content || item.text || "") }]
-        }))
-      : [{
-          role: "user",
-          parts: [{ text: String(message) }]
-        }];
-
-    const response = await fetch(
-      "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=" +
-        encodeURIComponent(apiKey),
+    const aiResponse = await fetch(
+      "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
       {
         method: "POST",
         headers: {
-          "Content-Type": "application/json"
+          "Content-Type": "application/json",
+          "x-goog-api-key": apiKey
         },
         body: JSON.stringify({
-          systemInstruction: {
-            parts: [{
-              text: "You are Atugonza AI, a helpful, friendly and intelligent AI assistant. Give clear, accurate and useful answers."
-            }]
-          },
-          contents,
-          generationConfig: {
-            temperature: 0.7,
-            maxOutputTokens: 2048
-          }
+          contents: [
+            {
+              parts: [{ text: userMessage }]
+            }
+          ]
         })
       }
     );
 
-    const data = await response.json();
+    const data = await aiResponse.json();
 
-    if (!response.ok) {
-      return {
-        statusCode: response.status,
-        headers,
-        body: JSON.stringify({
-          error: data.error?.message || "Gemini API request failed."
-        })
-      };
+    if (!aiResponse.ok) {
+      return new Response(
+        JSON.stringify({
+          error: data.error?.message || "AI request failed."
+        }),
+        {
+          status: aiResponse.status,
+          headers: {
+            ...corsHeaders,
+            "Content-Type": "application/json"
+          }
+        }
+      );
     }
 
     const reply =
       data.candidates?.[0]?.content?.parts
         ?.map(part => part.text || "")
-        .join("") || "I could not generate a response.";
+        .join("") || "No response received.";
 
-    return {
-      statusCode: 200,
-      headers,
-      body: JSON.stringify({
-        reply,
-        response: reply
-      })
-    };
+    return new Response(
+      JSON.stringify({ reply, answer: reply }),
+      {
+        headers: {
+          ...corsHeaders,
+          "Content-Type": "application/json"
+        }
+      }
+    );
 
   } catch (error) {
-    return {
-      statusCode: 500,
-      headers,
-      body: JSON.stringify({
-        error: error.message || "Internal server error."
-      })
-    };
+    return new Response(
+      JSON.stringify({ error: "Something went wrong." }),
+      {
+        status: 500,
+        headers: {
+          ...corsHeaders,
+          "Content-Type": "application/json"
+        }
+      }
+    );
   }
 };
-
