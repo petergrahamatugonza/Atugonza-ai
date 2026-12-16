@@ -139,7 +139,11 @@
           body: JSON.stringify({ mode, message })
         });
         const data = await response.json();
-        if (!response.ok) throw new Error(data.error || "Request failed.");
+        if (!response.ok) {
+  throw new Error(
+    [data.error, data.details, data.status].filter(Boolean).join(" — ")
+  );
+}
         output.textContent = data.reply || "No answer received.";
       } catch (error) {
         output.textContent = "Connection problem: " + error.message;
