@@ -176,7 +176,8 @@ footer{text-align:center;color:#8096ad;padding:25px}
 <script>
 
 // CLOUDFLARE WORKER CONNECTION
-const BACKEND_URL = "https://atugonza-ai.petergrahamatugonza.workers.dev/";
+const BACKEND_URL =
+"https://atugonza-ai.petergrahamatugonza.workers.dev";
 
 function showPanel(id,button){
  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
@@ -187,14 +188,17 @@ function showPanel(id,button){
 
 async function sendRequest(mode,message,output,image=null){
 
- output.textContent="Please wait...";
+ output.textContent="Connecting to Atugonza AI...";
 
  const buttons=document.querySelectorAll('.action');
  buttons.forEach(button=>button.disabled=true);
 
  try{
 
-  const body={mode:mode,message:message};
+  const body={
+   mode:mode,
+   message:message
+  };
 
   if(image) body.image=image;
 
@@ -208,22 +212,37 @@ async function sendRequest(mode,message,output,image=null){
 
   const raw=await response.text();
 
+  if(!raw.trim()){
+   throw new Error(
+    "Cloudflare Worker returned an empty response. The Worker code needs fixing."
+   );
+  }
+
   let data;
 
   try{
    data=JSON.parse(raw);
   }catch{
    throw new Error(
-    "The server returned an invalid or empty response. Check the Cloudflare Worker."
+    "Worker returned invalid JSON: "+raw.substring(0,200)
    );
   }
 
   if(!response.ok){
-   throw new Error(data.error || "Server error: "+response.status);
+   throw new Error(
+    data.error || "Server error: "+response.status
+   );
   }
 
-  output.textContent=
-   data.reply || data.message || "No response received.";
+  const reply=data.reply || data.message;
+
+  if(!reply){
+   throw new Error(
+    "Worker responded but did not return a reply. Check the Worker response format."
+   );
+  }
+
+  output.textContent=reply;
 
  }catch(error){
 
