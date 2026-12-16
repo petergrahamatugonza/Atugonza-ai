@@ -37,6 +37,7 @@ nav button{
  border:1px solid #294765;
  border-radius:9px;
  padding:11px 14px;
+ cursor:pointer;
 }
 nav button.active{
  background:#087cff;
@@ -71,9 +72,12 @@ textarea{min-height:110px;resize:vertical}
  border-radius:9px;
  font-size:16px;
  margin:5px 3px 5px 0;
+ cursor:pointer;
 }
+.action:disabled{opacity:.6}
 .secondary{background:#263e59}
-#output,#chatOutput{
+#output,#chatOutput,#studyOutput,
+#translateOutput,#documentOutput,#cameraOutput{
  white-space:pre-wrap;
  overflow-wrap:anywhere;
  background:#071426;
@@ -97,6 +101,7 @@ footer{text-align:center;color:#8096ad;padding:25px}
 </head>
 
 <body>
+
 <header>
  <h1>ATUGONZA AI</h1>
  <p>Your smart AI assistant</p>
@@ -155,30 +160,23 @@ footer{text-align:center;color:#8096ad;padding:25px}
 <section id="camera" class="panel">
  <h2>Smart Camera</h2>
  <p>Take a picture or choose an image from your phone.</p>
-
- <input type="file" id="cameraFile"
- accept="image/*" capture="environment">
-
+ <input type="file" id="cameraFile" accept="image/*" capture="environment">
  <img id="photoPreview" alt="Selected image preview">
-
- <textarea id="cameraQuestion"
- placeholder="Ask something about your picture..."></textarea>
-
+ <textarea id="cameraQuestion" placeholder="Ask something about your picture..."></textarea>
  <button class="action" onclick="askAboutImage()">Ask about image</button>
  <button class="action secondary" onclick="clearPhoto()">Remove image</button>
-
  <div id="cameraOutput"></div>
  <p class="status">Choose a picture to see its preview.</p>
 </section>
 
 </main>
 
-<footer>
- Atugonza AI © 2026
-</footer>
+<footer>Atugonza AI © 2026</footer>
 
 <script>
-const BACKEND_URL = "/.netlify/functions/chat";
+
+// CLOUDFLARE WORKER CONNECTION
+const BACKEND_URL = "https://atugonza-ai.petergrahamatugonza.workers.dev/";
 
 function showPanel(id,button){
  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
@@ -188,31 +186,58 @@ function showPanel(id,button){
 }
 
 async function sendRequest(mode,message,output,image=null){
+
  output.textContent="Please wait...";
 
+ const buttons=document.querySelectorAll('.action');
+ buttons.forEach(button=>button.disabled=true);
+
  try{
+
   const body={mode:mode,message:message};
+
   if(image) body.image=image;
 
   const response=await fetch(BACKEND_URL,{
    method:"POST",
-   headers:{"Content-Type":"application/json"},
+   headers:{
+    "Content-Type":"application/json"
+   },
    body:JSON.stringify(body)
   });
 
-  const data=await response.json();
+  const raw=await response.text();
 
-  if(!response.ok){
-   throw new Error(data.error || "Connection problem. Please try again.");
+  let data;
+
+  try{
+   data=JSON.parse(raw);
+  }catch{
+   throw new Error(
+    "The server returned an invalid or empty response. Check the Cloudflare Worker."
+   );
   }
 
-  output.textContent=data.reply || data.message || "No response received.";
+  if(!response.ok){
+   throw new Error(data.error || "Server error: "+response.status);
+  }
+
+  output.textContent=
+   data.reply || data.message || "No response received.";
+
  }catch(error){
+
   output.textContent="Connection problem: "+error.message;
+
+ }finally{
+
+  buttons.forEach(button=>button.disabled=false);
+
  }
 }
 
 function askAI(mode,inputId,outputId){
+
  const message=document.getElementById(inputId).value.trim();
  const output=document.getElementById(outputId);
 
@@ -223,13 +248,13 @@ function askAI(mode,inputId,outputId){
 
  if(mode==="chat"){
   output.textContent+="\n\nYou: "+message+"\n\n";
-  sendRequest(mode,message,output);
- }else{
-  sendRequest(mode,message,output);
  }
+
+ sendRequest(mode,message,output);
 }
 
 function translateText(){
+
  const text=document.getElementById('translateInput').value.trim();
  const language=document.getElementById('language').value;
  const output=document.getElementById('translateOutput');
@@ -239,13 +264,15 @@ function translateText(){
   return;
  }
 
- sendRequest("translate",
+ sendRequest(
+  "translate",
   text+"\nTranslate into: "+language,
   output
  );
 }
 
 function readDocument(){
+
  const file=document.getElementById('documentFile').files[0];
  const output=document.getElementById('documentOutput');
 
@@ -270,6 +297,7 @@ function readDocument(){
 let selectedImage=null;
 
 document.getElementById('cameraFile').addEventListener('change',function(event){
+
  const file=event.target.files[0];
  const preview=document.getElementById('photoPreview');
  const output=document.getElementById('cameraOutput');
@@ -284,16 +312,24 @@ document.getElementById('cameraFile').addEventListener('change',function(event){
  const reader=new FileReader();
 
  reader.onload=function(){
+
   selectedImage=reader.result;
   preview.src=selectedImage;
   preview.style.display="block";
   output.textContent="Image ready. Type your question above.";
+
+ };
+
+ reader.onerror=function(){
+  output.textContent="Could not load the image.";
  };
 
  reader.readAsDataURL(file);
+
 });
 
 function askAboutImage(){
+
  const question=document.getElementById('cameraQuestion').value.trim();
  const output=document.getElementById('cameraOutput');
 
@@ -311,12 +347,17 @@ function askAboutImage(){
 }
 
 function clearPhoto(){
+
  selectedImage=null;
+
  document.getElementById('cameraFile').value="";
  document.getElementById('photoPreview').src="";
  document.getElementById('photoPreview').style.display="none";
  document.getElementById('cameraOutput').textContent="";
+
 }
+
 </script>
+
 </body>
 </html>
