@@ -1,63 +1,84 @@
 
 export const handler = async (event) => {
+  const headers = {
+    "Content-Type": "application/json",
+    "Access-Control-Allow-Origin": "*",
+    "Access-Control-Allow-Headers": "Content-Type",
+    "Access-Control-Allow-Methods": "POST, OPTIONS"
+  };
+
+  if (event.httpMethod === "OPTIONS") {
+    return {
+      statusCode: 200,
+      headers,
+      body: ""
+    };
+  }
+
   if (event.httpMethod !== "POST") {
     return {
       statusCode: 405,
-      body: JSON.stringify({ error: "Method not allowed" })
+      headers,
+      body: JSON.stringify({
+        error: "Method not allowed"
+      })
     };
   }
 
   try {
-    const {
-      message,
-      image,
-      mimeType,
-      mode
-    } = JSON.parse(event.body || "{}");
-
     const apiKey = process.env.GEMINI_API_KEY;
 
     if (!apiKey) {
-      return {
-        statusCode: 500,
-        body: JSON.stringify({ error: "GEMINI_API_KEY is missing" })
-      };
+      throw new Error("GEMINI_API_KEY is missing in Netlify settings.");
     }
 
-    if (!message && !image) {
+    const body = JSON.parse(event.body || "{}");
+
+    const message =
+      body.message ||
+      body.prompt ||
+      body.text ||
+      "";
+
+    if (!message && !Array.isArray(body.messages)) {
       return {
         statusCode: 400,
-        body: JSON.stringify({ error: "Please enter a message or upload an image." })
+        headers,
+        body: JSON.stringify({
+          error: "Please enter a message."
+        })
       };
     }
 
-    const parts = [];
-
-    if (message) {
-      parts.push({ text: message });
-    }
-
-    if (image) {
-      parts.push({
-        inline_data: {
-          mime_type: mimeType || "image/jpeg",
-          data: image
-        }
-      });
-    }
+    const contents = Array.isArray(body.messages)
+      ? body.messages.map((item) => ({
+          role: item.role === "assistant" ? "model" : "user",
+          parts: [{ text: String(item.content || item.text || "") }]
+        }))
+      : [{
+          role: "user",
+          parts: [{ text: String(message) }]
+        }];
 
     const response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${apiKey}`,
+      "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=" +
+        encodeURIComponent(apiKey),
       {
         method: "POST",
         headers: {
           "Content-Type": "application/json"
         },
         body: JSON.stringify({
-          contents: [{
-            role: "user",
-            parts
-          }]
+          systemInstruction: {
+            parts: [{
+              text: "You are Atugonza AI, a helpful, friendly and intelligent AI assistant. Give clear, accurate and useful answers."
+            }]
+          },
+          contents,
+          generationConfig: {
+            temperature: 0.7,
+            maxOutputTokens: 2048
+          }
         })
       }
     );
@@ -67,8 +88,9 @@ export const handler = async (event) => {
     if (!response.ok) {
       return {
         statusCode: response.status,
+        headers,
         body: JSON.stringify({
-          error: data.error?.message || "Gemini request failed"
+          error: data.error?.message || "Gemini API request failed."
         })
       };
     }
@@ -76,17 +98,25 @@ export const handler = async (event) => {
     const reply =
       data.candidates?.[0]?.content?.parts
         ?.map(part => part.text || "")
-        .join("") || "No response received.";
+        .join("") || "I could not generate a response.";
 
     return {
       statusCode: 200,
-      body: JSON.stringify({ reply })
+      headers,
+      body: JSON.stringify({
+        reply,
+        response: reply
+      })
     };
 
   } catch (error) {
     return {
       statusCode: 500,
-      body: JSON.stringify({ error: error.message })
+      headers,
+      body: JSON.stringify({
+        error: error.message || "Internal server error."
+      })
     };
   }
 };
+
