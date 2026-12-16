@@ -181,5 +181,74 @@ if ("serviceWorker" in navigator) {
   });
 }
 </script>
+<section id="smart-camera">
+  <h2>📸 Atugonza Smart Camera</h2>
+  <p>Take or upload a picture and ask Gemini AI about it.</p>
+
+  <input type="file" id="cameraInput" accept="image/*" capture="environment">
+
+  <div>
+    <img id="cameraPreview" style="max-width:100%;display:none;">
+  </div>
+
+  <input id="imageQuestion" placeholder="Ask about this picture...">
+
+  <button onclick="askAboutImage()">Ask AI</button>
+
+  <p id="cameraResult"></p>
+</section>
+
+<script>
+const cameraInput = document.getElementById("cameraInput");
+let selectedImage = null;
+
+cameraInput.addEventListener("change", function() {
+  const file = this.files[0];
+  if (!file) return;
+
+  selectedImage = file;
+
+  const preview = document.getElementById("cameraPreview");
+  preview.src = URL.createObjectURL(file);
+  preview.style.display = "block";
+});
+
+async function askAboutImage() {
+  const result = document.getElementById("cameraResult");
+  const question = document.getElementById("imageQuestion").value;
+
+  if (!selectedImage) {
+    result.textContent = "Please take or upload a picture first.";
+    return;
+  }
+
+  result.textContent = "Atugonza AI is analyzing your picture...";
+
+  const reader = new FileReader();
+
+  reader.onload = async () => {
+    try {
+      const base64 = reader.result.split(",")[1];
+
+      const response = await fetch("/.netlify/functions/chat", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({
+          message: question || "Describe this picture.",
+          image: base64,
+          mimeType: selectedImage.type
+        })
+      });
+
+      const data = await response.json();
+      result.textContent = data.reply || data.error || "No response.";
+    } catch (error) {
+      result.textContent = "Connection error. Please try again.";
+    }
+  };
+
+  reader.readAsDataURL(selectedImage);
+}
+</script>
 </body>
 </html>
