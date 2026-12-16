@@ -75,11 +75,15 @@ export default async (request) => {
       }
     );
 
-  } catch (error) {
+    } catch (error) {
     return new Response(
-      JSON.stringify({ error: "AI connection failed" }),
-      { status: 500 }
+      JSON.stringify({
+        error: "AI connection failed",
+        details: error?.message || "Unknown server error"
+      }),
+      {
+        status: 500,
+        headers: { "Content-Type": "application/json" }
+      }
     );
   }
-};
-
