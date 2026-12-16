@@ -35,11 +35,18 @@ export default async (request) => {
     const data = await response.json();
 
     if (!response.ok) {
-      return new Response(
-        JSON.stringify({ error: "AI service error" }),
-        { status: response.status }
-      );
+  return new Response(
+    JSON.stringify({
+      error: "AI service error",
+      details: data.error?.message || "Unknown API error",
+      status: response.status
+    }),
+    {
+      status: response.status,
+      headers: { "Content-Type": "application/json" }
     }
+  );
+}
 
     return new Response(
       JSON.stringify({ reply: data.output_text }),
