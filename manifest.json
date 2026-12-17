@@ -1,12 +1,26 @@
+
 {
   "name": "Atugonza AI",
   "short_name": "Atugonza AI",
   "description": "Your smart AI assistant for learning and discovery.",
-  "start_url": "./index.html",
+  "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "background_color": "#071426",
   "theme_color": "#0c2340",
   "orientation": "portrait",
-  "icons": []
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
 }
